@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>和風おみくじ 〜今日の行方〜</title>
+  <style>
+    :root{
+      --rose-900:#7f1d1d; --rose-800:#991b1b; --rose-700:#b91c1c;
+      --amber-50:#fffbeb; --amber-100:#fef3c7; --amber-200:#fde68a; --amber-300:#fcd34d;
+      --emerald-50:#ecfdf5; --emerald-100:#d1fae5; --rose-50:#fff1f2;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
+      color:var(--rose-900);
+      background: linear-gradient(to bottom, var(--rose-50), var(--amber-50), var(--emerald-50));
+      min-height:100vh;
+    }
+    .wrap{max-width:820px;margin:0 auto;padding:48px 16px;position:relative}
+    .title{font-size:clamp(28px,3.2vw,38px);font-weight:700;letter-spacing:.2em;text-align:center}
+    .subtitle{color:rgba(127,29,29,.8);text-align:center;margin-top:6px}
+    .controls{display:flex;justify-content:center;gap:14px;margin:18px 0 10px}
+    .switch{display:flex;align-items:center;gap:8px;font-size:14px}
+    .btn{
+      background:var(--rose-800); color:#fff; border:none; border-radius:14px; padding:12px 22px;
+      font-size:16px; cursor:pointer; box-shadow:0 6px 18px rgba(153,27,27,.25);
+      transition: transform .08s ease, opacity .2s ease, background .2s ease;
+    }
+    .btn:active{ transform: translateY(1px) }
+    .btn[disabled]{ opacity:.7; cursor:not-allowed }
+    .box-area{display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:8px}
+    .box{
+      height:144px;width:224px;border-radius:18px;
+      background: linear-gradient(to bottom, var(--rose-700), var(--rose-800));
+      box-shadow:0 12px 28px rgba(153,27,27,.35), inset 0 0 0 4px rgba(253,211,77,.4);
+      position:relative; transform-origin:50% 20%;
+    }
+    .mouth{position:absolute;left:50%;top:8px;transform:translateX(-50%);height:16px;width:180px;border-radius:6px;background:var(--amber-50);box-shadow:inset 0 0 6px rgba(0,0,0,.15)}
+    .label{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(254,243,199,.95);padding:6px 12px;border-radius:10px;border:1px solid var(--amber-300);letter-spacing:.2em}
+    .card{
+      margin-top:16px;border:1px solid rgba(252,211,77,.6); background:rgba(254,243,199,.7); backdrop-filter:saturate(130%) blur(2px);
+      border-radius:14px;padding:16px;
+    }
+    .card-title{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+    .label-lg{font-size:clamp(22px,2.4vw,28px);font-weight:800;letter-spacing:.2em}
+    .sub{font-size:clamp(12px,1.6vw,14px);opacity:.8}
+    .desc{margin-top:8px;line-height:1.8;color:rgba(67,20,7,.9)}
+    .hint-grid{margin-top:12px;display:grid;grid-template-columns:1fr;gap:8px}
+    @media(min-width:720px){ .hint-grid{grid-template-columns:1fr 1fr} }
+    .hint{
+      border:1px solid var(--amber-200); background:rgba(255,255,255,.6); padding:12px;border-radius:12px;
+      font-size:14px;
+    }
+    .foot{margin-top:28px;text-align:center;font-size:12px;opacity:.7}
+    /* subtle floating blobs */
+    .blob{position:fixed;pointer-events:none;opacity:.18;filter:blur(32px)}
+    .b1{left:-40px;top:40px;height:260px;width:260px;background:radial-gradient(circle at 30% 30%, #fecaca, #fecaca00)}
+    .b2{right:-10px;top:200px;height:300px;width:300px;background:radial-gradient(circle at 70% 40%, #bbf7d0, #bbf7d000)}
+    .b3{left:35%;bottom:20px;height:320px;width:320px;background:radial-gradient(circle at 50% 50%, #fde68a, #fde68a00)}
+    .shake{animation:shake .9s ease-in-out 1}
+    @keyframes shake{
+      0%{transform:rotate(0)} 15%{transform:rotate(-4deg)} 30%{transform:rotate(4deg)}
+      45%{transform:rotate(-3deg)} 60%{transform:rotate(3deg)} 100%{transform:rotate(0)}
+    }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="wrap">
+    <h1 class="title">和風おみくじ 〜今日の行方〜</h1>
+    <div class="subtitle">心を静め、そっと引いてみましょう。</div>
+
+    <div class="controls">
+      <label class="switch">
+        <input type="checkbox" id="noKyo"/> 凶を除く
+      </label>
+      <button class="btn" id="drawBtn">おみくじを引く</button>
+    </div>
+
+    <div class="box-area">
+      <div class="box" id="box">
+        <div class="mouth"></div>
+        <div class="label">おみくじ箱</div>
+      </div>
+    </div>
+
+    <div id="result"></div>
+
+    <div class="foot">© <span id="year"></span> 和風おみくじ</div>
+  </div>
+
+  <script>
+    const OUTCOMES = [
+      { key:'daikichi', label:'大吉', subtitle:'天晴れなる吉運',
+        desc:'願い事は叶い、心晴れやかに過ごせる兆し。新たな縁や喜び事が訪れるでしょう。勇んで進むが吉。', weight:10 },
+      { key:'chukichi', label:'中吉', subtitle:'良き流れに恵まれる',
+        desc:'控えめながらも嬉しき出来事あり。誠実に事へ向かえば、成果は確かに積み重なります。', weight:20 },
+      { key:'kichi', label:'吉', subtitle:'縁起よき兆し',
+        desc:'出会いや新しき学びに恵まれる日。素直に受けとめれば、福徳となりて返りましょう。', weight:20 },
+      { key:'shokichi', label:'小吉', subtitle:'慎み深く歩むべし',
+        desc:'派手な進展はなくとも、静かに心整う日。焦らず一歩一歩を大切にすれば、吉へと転じます。', weight:20 },
+      { key:'suekichi', label:'末吉', subtitle:'静けさの中に福あり',
+        desc:'大きな動きはなくとも、安らかに過ごせる兆し。身辺を整え、次の好機に備えるが吉。', weight:20 },
+      { key:'kyo', label:'凶', subtitle:'慎重なるべし',
+        desc:'小さな迷いや乱れに注意。大事を急がず控えめに振る舞えば、災いは避けられるでしょう。', weight:10 },
+    ];
+
+    function weightedRandom(items, weights){
+      const total = weights.reduce((a,b)=>a+b,0);
+      let r = Math.random()*total;
+      for(let i=0;i<items.length;i++){
+        if(r < weights[i]) return items[i];
+        r -= weights[i];
+      }
+      return items[items.length-1];
+    }
+
+    function todayDirection(){
+      const d = new Date();
+      const n = (d.getFullYear()*37 + (d.getMonth()+1)*13 + d.getDate()) % 8;
+      const dirs = [
+        { name:'東', note:'はじまりの気配' },
+        { name:'南東', note:'交わり恵む' },
+        { name:'南', note:'勢い満ちる' },
+        { name:'南西', note:'実りを待つ' },
+        { name:'西', note:'巡り合わせ' },
+        { name:'北西', note:'整え深める' },
+        { name:'北', note:'静けさ養う' },
+        { name:'北東', note:'新たに開く' },
+      ];
+      return dirs[n];
+    }
+
+    function hintFor(key){
+      const map = {
+        daikichi:{ title:'吉色', text:'朱・黄金 — 勇気と巡り合わせを呼ぶ色。' },
+        chukichi:{ title:'吉色', text:'若草・浅葱 — 伸びゆく芽の色、穏やかに進むべし。' },
+        kichi:{ title:'吉色', text:'藍・藤 — 学びと出会いを深める落ち着き。' },
+        shokichi:{ title:'吉色', text:'生成り・灰桜 — 心を整え、一歩ずつ。' },
+        suekichi:{ title:'吉色', text:'薄香・空 — 静けさの中に灯りを。' },
+        kyo:{ title:'守り色', text:'白・鼠 — 無理を避け、清く慎む。' },
+      };
+      return map[key];
+    }
+
+    function renderResult(o){
+      const hint = hintFor(o.key);
+      const dir = todayDirection();
+      return `
+        <div class="card">
+          <div class="card-title">
+            <div class="label-lg">${o.label}</div>
+            <div class="sub">${o.subtitle}</div>
+          </div>
+          <div class="desc">${o.desc}</div>
+          <div class="hint-grid">
+            <div class="hint"><div><strong>${hint.title}</strong></div><div>${hint.text}</div></div>
+            <div class="hint"><div><strong>吉方位</strong></div><div>${dir.name} — ${dir.note}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    const drawBtn = document.getElementById('drawBtn');
+    const result = document.getElementById('result');
+    const box = document.getElementById('box');
+    const noKyo = document.getElementById('noKyo');
+    const yearSpan = document.getElementById('year');
+    yearSpan.textContent = new Date().getFullYear();
+
+    drawBtn.addEventListener('click', async ()=>{
+      if(drawBtn.disabled) return;
+      drawBtn.disabled = true;
+      drawBtn.textContent = 'ゆさゆさ…';
+      result.innerHTML = '';
+      box.classList.add('shake');
+      await new Promise(r=>setTimeout(r,900));
+      box.classList.remove('shake');
+
+      const baseWeights = OUTCOMES.map(o=>o.weight);
+      if(noKyo.checked){
+        const idx = OUTCOMES.findIndex(o=>o.key==='kyo');
+        baseWeights[idx] = 0;
+        const sum = baseWeights.reduce((a,b)=>a+b,0);
+        for(let i=0;i<baseWeights.length;i++) baseWeights[i] = sum? baseWeights[i]/sum*100 : 0;
+      }
+
+      const outcome = weightedRandom(OUTCOMES, baseWeights);
+      result.innerHTML = renderResult(outcome);
+
+      drawBtn.textContent = 'おみくじを引く';
+      drawBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>
